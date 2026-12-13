@@ -32,6 +32,19 @@ for(let i=0;i<16;i++){let x=(i*W/12-(move*1.6)%W+W*2)%W,y=horizon-10-(i%4)*H*.03
 // poles and overhead wires rushing by
 g.strokeStyle='#c9e8f4aa';g.lineWidth=1.5;g.beginPath();g.moveTo(0,H*.2);g.quadraticCurveTo(W*.5,H*.17,W,H*.21);g.stroke();
 for(let i=0;i<7;i++){let x=((i*W/5-(move*2.7)%W)+W*2)%W;g.strokeStyle='#7d9bad';g.lineWidth=3;g.beginPath();g.moveTo(x,H*.14);g.lineTo(x,H*.8);g.moveTo(x-15,H*.2);g.lineTo(x+18,H*.2);g.stroke();g.strokeStyle='#d9f0ff66';g.lineWidth=1;g.beginPath();g.moveTo(x,H*.2);g.lineTo(x+W*.14,H*.21);g.stroke()}
+// clearly visible aerodynamic high-speed train cab ahead of the rider
+g.save();
+const cabX=W*.5,cabY=H*.405,cabW=Math.min(W*.48,H*1.25),cabH=H*.24;
+g.shadowColor='#36cfff';g.shadowBlur=22;
+let cab=g.createLinearGradient(0,cabY-cabH*.5,0,cabY+cabH);cab.addColorStop(0,'#f3fbff');cab.addColorStop(.38,'#a9c5d5');cab.addColorStop(.72,'#42657f');cab.addColorStop(1,'#122c45');
+g.fillStyle=cab;g.beginPath();g.moveTo(cabX-cabW*.34,cabY+cabH*.48);g.quadraticCurveTo(cabX-cabW*.52,cabY+cabH*.05,cabX-cabW*.29,cabY-cabH*.35);g.quadraticCurveTo(cabX,cabY-cabH*.62,cabX+cabW*.29,cabY-cabH*.35);g.quadraticCurveTo(cabX+cabW*.52,cabY+cabH*.05,cabX+cabW*.34,cabY+cabH*.48);g.closePath();g.fill();
+g.shadowBlur=0;g.strokeStyle='#e7faff';g.lineWidth=2;g.stroke();
+g.fillStyle='#06192b';g.beginPath();g.moveTo(cabX-cabW*.22,cabY-cabH*.23);g.quadraticCurveTo(cabX,cabY-cabH*.42,cabX+cabW*.22,cabY-cabH*.23);g.lineTo(cabX+cabW*.25,cabY+cabH*.04);g.quadraticCurveTo(cabX,cabY+cabH*.13,cabX-cabW*.25,cabY+cabH*.04);g.closePath();g.fill();
+g.strokeStyle='#63ddff';g.lineWidth=3;g.stroke();
+g.fillStyle='#f8fcff';g.shadowColor='#fff';g.shadowBlur=18;for(let side of [-1,1]){g.beginPath();g.ellipse(cabX+side*cabW*.27,cabY+cabH*.27,cabW*.045,cabH*.055,0,0,Math.PI*2);g.fill()}
+g.shadowBlur=0;g.fillStyle='#d92d50';g.beginPath();g.moveTo(cabX-cabW*.34,cabY+cabH*.39);g.quadraticCurveTo(cabX,cabY+cabH*.52,cabX+cabW*.34,cabY+cabH*.39);g.lineTo(cabX+cabW*.32,cabY+cabH*.48);g.quadraticCurveTo(cabX,cabY+cabH*.61,cabX-cabW*.32,cabY+cabH*.48);g.closePath();g.fill();
+g.fillStyle='#dff8ff';g.font='900 '+Math.max(9,H*.018)+'px system-ui';g.textAlign='center';g.fillText('ВЕНУС • ЭКСПРЕСС',cabX,cabY+cabH*.37);
+g.restore();
 // distant buildings and fast streaks
 for(let i=0;i<18;i++){let x=(i*W/12-(move*1.9)%W+W*2)%W,bh=H*(.035+(i*17%11)*.009);g.fillStyle=i%2?'#19334b':'#29445b';g.fillRect(x,horizon-bh,W*.025,bh)}
 for(let i=0;i<24;i++){let x=(W-(t*speed*(.6+i%3*.15)+i*91)%(W+120)),y=H*(.22+(i*37%55)/100);g.strokeStyle='rgba(200,238,255,'+(.12+q*.28)+')';g.lineWidth=i%4===0?2:1;g.beginPath();g.moveTo(x,y);g.lineTo(x+25+q*95,y-1);g.stroke()}
