@@ -25,6 +25,10 @@ class MainActivity : Activity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
+        webView.settings.setSupportZoom(false)
+        webView.settings.builtInZoomControls = false
+        webView.isLongClickable = false
+        webView.setOnLongClickListener { true }
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = WebViewClient()
         webView.setBackgroundColor(android.graphics.Color.rgb(8, 13, 25))
