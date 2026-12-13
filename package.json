@@ -1,6 +1,6 @@
 {
-  "name": "venus-extreme-android",
-  "version": "3.0.0",
+  "name": "sapsan",
+  "version": "0.0.1",
   "private": true,
   "scripts": {
     "build": "tailwindcss -i ./src/input.css -o ./app/src/main/assets/app.css --minify && esbuild src/main.jsx --bundle --minify --outfile=./app/src/main/assets/app.js --loader:.jsx=jsx"
