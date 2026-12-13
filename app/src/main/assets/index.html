@@ -8,10 +8,31 @@
 <section class="bottom"><div class="panel"><div class="label"><span>СКОРОСТЬ ПОЕЗДА</span><strong class="value" id="speedLabel">250 км/ч</strong></div><input id="speed" type="range" min="150" max="400" step="5" value="250"><div class="hint">Чем выше скорость — тем сложнее удержаться</div></div><div class="panel"><button class="hold" id="hold">✋ ДЕРЖАТЬСЯ КРЕПЧЕ</button><div class="hint">Удерживай кнопку, чтобы восстановить сцепление</div></div></section>
 </main>
 <script>
-(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d');let w=0,h=0,t=0,speed=250,grip=100,dist=0,holding=false,paused=false,over=false,muted=false,audio=null,last=0,clack=0;
+(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d');let w=0,h=0,t=0,speed=250,grip=100,dist=0,holding=false,paused=false,over=false,muted=true,audio=null,last=0,clack=0,noiseSource=null,windGain=null,engineOsc=null,engineGain=null,railTimer=0,sparks=[];
 const $=id=>document.getElementById(id);function resize(){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);w=r.width;h=r.height;c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0)}new ResizeObserver(resize).observe(c);resize();
-function sound(){if(muted)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}catch(e){}}
-function tone(f,d=.08,type='sine',vol=.025){if(!audio||muted)return;let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
+function sound(){
+ if(muted)return;
+ try{
+  audio??=new(window.AudioContext||window.webkitAudioContext)();
+  if(!noiseSource){
+   const master=audio.createGain();master.gain.value=.72;master.connect(audio.destination);
+   const n=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),data=n.getChannelData(0);
+   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+   noiseSource=audio.createBufferSource();noiseSource.buffer=n;noiseSource.loop=true;
+   const windFilter=audio.createBiquadFilter();windFilter.type='lowpass';windFilter.frequency.value=900;
+   windGain=audio.createGain();windGain.gain.value=.035;noiseSource.connect(windFilter);windFilter.connect(windGain);windGain.connect(master);noiseSource.start();
+   const engineFilter=audio.createBiquadFilter();engineFilter.type='lowpass';engineFilter.frequency.value=180;
+   engineOsc=audio.createOscillator();engineOsc.type='sawtooth';engineOsc.frequency.value=42;
+   engineGain=audio.createGain();engineGain.gain.value=.035;engineOsc.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(master);engineOsc.start();
+   const rumble=audio.createOscillator(),rg=audio.createGain();rumble.type='sine';rumble.frequency.value=28;rg.gain.value=.06;rumble.connect(rg);rg.connect(master);rumble.start();
+   audio.master=master;audio.windFilter=windFilter;
+  }
+  if(audio.state==='suspended')audio.resume();
+ }catch(e){}
+}
+function tone(f,d=.1,type='sine',vol=.04){if(!audio||muted)return;let o=audio.createOscillator(),g=audio.createGain(),filter=audio.createBiquadFilter();o.type=type;o.frequency.setValueAtTime(f,audio.currentTime);filter.type='lowpass';filter.frequency.value=1100;g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(filter);filter.connect(g);g.connect(audio.master||audio.destination);o.start();o.stop(audio.currentTime+d)}
+function railClack(){tone(62+Math.random()*25,.075,'triangle',.11);tone(145+Math.random()*55,.035,'square',.025)}
+function updateAudio(){if(!audio||muted||audio.state!=='running')return;const now=audio.currentTime,ratio=(speed-150)/250;if(windGain)windGain.gain.setTargetAtTime(.025+ratio*.12,now,.25);if(audio.windFilter)audio.windFilter.frequency.setTargetAtTime(450+speed*2.4,now,.3);if(engineOsc)engineOsc.frequency.setTargetAtTime(30+speed*.075,now,.3);if(engineGain)engineGain.gain.setTargetAtTime(.025+ratio*.045,now,.3)}
 function draw(){const W=w,H=h;if(!W||!H)return;ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#07152c');sky.addColorStop(.58,'#24577c');sky.addColorStop(1,'#b2d8e8');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
 let sunX=W*.79,sunY=H*.24;let glow=ctx.createRadialGradient(sunX,sunY,2,sunX,sunY,H*.22);glow.addColorStop(0,'#fff5c4aa');glow.addColorStop(1,'#fff5c400');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
 for(let layer=0;layer<3;layer++){let base=H*(.63+layer*.045),step=50+layer*25,off=(t*(speed/250)*(layer+1)*.55)%step;ctx.fillStyle=['#243c55','#172f42','#10263a'][layer];for(let x=-step-off;x<W+step;x+=step){let ht=H*(.12+((Math.sin(x*13+layer*7)+1)*.035));ctx.beginPath();ctx.moveTo(x,base);ctx.lineTo(x+step*.48,base-ht);ctx.lineTo(x+step,base);ctx.fill()}}
@@ -33,11 +54,20 @@ ctx.strokeStyle='#1d3554';ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(-18,8);ctx
 ctx.fillStyle='#1766bd';ctx.beginPath();ctx.moveTo(-20,-20);ctx.lineTo(20,-12);ctx.lineTo(9,24);ctx.lineTo(-35,14);ctx.closePath();ctx.fill();
 ctx.fillStyle='#0c2036';ctx.beginPath();ctx.arc(4,-36,23,0,7);ctx.fill();ctx.fillStyle='#dcae89';ctx.beginPath();ctx.arc(7,-36,16,0,7);ctx.fill();ctx.fillStyle='#36c8ff';ctx.fillRect(10,-43,18,8);
 ctx.strokeStyle='#1766bd';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(-8,-17);ctx.lineTo(38,7);ctx.lineTo(70,20);ctx.stroke();ctx.fillStyle='#f4d0aa';ctx.beginPath();ctx.arc(70,20,7,0,7);ctx.fill();ctx.strokeStyle='#e0eaf4';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(57,26);ctx.lineTo(57,14);ctx.lineTo(91,14);ctx.lineTo(91,26);ctx.stroke();ctx.restore();ctx.restore();
-if(!paused&&!over){ctx.fillStyle='#ffffff12';for(let i=0;i<5;i++){let x=(W-(t*speed*.8+i*W/5)%(W+80));ctx.fillRect(x,H*.5+i*13,45,1)}}
+if(!paused&&!over){
+ const intensity=(speed-150)/250;
+ ctx.save();ctx.globalAlpha=.12+intensity*.28;ctx.strokeStyle='#d9f7ff';ctx.lineWidth=1;
+ for(let i=0;i<18;i++){let y=(i*H/18+(t*speed*.8)%H)%H,x=W-((t*speed*1.1+i*W/18)%(W+100));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+35+intensity*95,y-2);ctx.stroke()}ctx.restore();
+ }
+ for(const p of sparks){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle='#ffd98a';ctx.shadowColor='#ff8a36';ctx.shadowBlur=14;ctx.beginPath();ctx.arc(p.x,p.y,2+Math.random()*2,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;ctx.shadowBlur=0;
+ if(grip<28&&!over){ctx.fillStyle='rgba(255,45,75,'+((28-grip)/180)+')';ctx.fillRect(0,0,W,H)}
+
 }
-function update(now){let dt=Math.min((now-last)/1000||0,.05);last=now;if(!paused&&!over){t+=dt*12;dist+=speed/3600*dt;let drain=((speed-135)/265)*10;grip=Math.max(0,Math.min(100,grip+(holding?14-drain*.4:-drain)*dt));clack+=dt*speed;if(clack>1300){clack=0;tone(95,.07,'triangle',.04)}if(grip<=0){over=true;$('over').classList.add('show');$('result').textContent='На скорости '+speed+' км/ч ветер оказался сильнее. Пройдено: '+dist.toFixed(1)+' км.';tone(80,.5,'sawtooth',.06)}}$('speedText').textContent=speed+' км/ч';$('speedLabel').textContent=speed+' км/ч';$('gripText').textContent=Math.round(grip)+'%';$('gripText').style.color=grip>50?'#68e6b1':grip>25?'#ffd36a':'#ff8293';$('distText').textContent=dist.toFixed(1).replace('.',',')+' км';draw();requestAnimationFrame(update)}
+function update(now){let dt=Math.min((now-last)/1000||0,.05);last=now;if(!paused&&!over){t+=dt*12;dist+=speed/3600*dt;let drain=((speed-135)/265)*10;grip=Math.max(0,Math.min(100,grip+(holding?14-drain*.4:-drain)*dt));clack+=dt*speed;railTimer+=dt;if(railTimer>.34-(speed-150)*.00055){railTimer=0;railClack()}updateAudio();
+ if(grip<35&&Math.random()<.45){sparks.push({x:w*.38+Math.random()*w*.18,y:h*.55+Math.random()*h*.12,vx:(Math.random()-.5)*100,vy:-30-Math.random()*90,life:.25+Math.random()*.3})}
+ sparks=sparks.filter(p=>p.life>0);for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}if(grip<=0){over=true;$('over').classList.add('show');$('result').textContent='На скорости '+speed+' км/ч ветер оказался сильнее. Пройдено: '+dist.toFixed(1)+' км.';tone(48,.75,'sawtooth',.12);tone(180,.22,'square',.04)}}$('speedText').textContent=speed+' км/ч';$('speedLabel').textContent=speed+' км/ч';$('gripText').textContent=Math.round(grip)+'%';$('gripText').style.color=grip>50?'#68e6b1':grip>25?'#ffd36a':'#ff8293';$('distText').textContent=dist.toFixed(1).replace('.',',')+' км';draw();requestAnimationFrame(update)}
 requestAnimationFrame(update);
 $('speed').addEventListener('input',e=>{speed=+e.target.value;sound()});
-const hold=$('hold');function down(e){e.preventDefault();holding=true;hold.classList.add('active');sound()}function up(){holding=false;hold.classList.remove('active')}hold.addEventListener('pointerdown',down);hold.addEventListener('pointerup',up);hold.addEventListener('pointercancel',up);hold.addEventListener('pointerleave',up);
-$('pause').onclick=()=>{if(over)return;paused=!paused;$('pause').textContent=paused?'▶':'Ⅱ';sound()};$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇 ВЫКЛ':'🔊 ЗВУК';if(!muted)sound();else if(audio)audio.suspend()};$('restart').onclick=()=>{grip=100;dist=0;speed=250;$('speed').value=250;over=false;paused=false;holding=false;$('over').classList.remove('show');$('pause').textContent='Ⅱ';sound()};})();
+const hold=$('hold');function down(e){e.preventDefault();holding=true;hold.classList.add('active');if(!muted)sound();tone(260,.045,'sine',.025)}function up(){holding=false;hold.classList.remove('active')}hold.addEventListener('pointerdown',down);hold.addEventListener('pointerup',up);hold.addEventListener('pointercancel',up);hold.addEventListener('pointerleave',up);
+$('pause').onclick=()=>{if(over)return;paused=!paused;$('pause').textContent=paused?'▶':'Ⅱ';sound()};$('sound').textContent='🔇 ВКЛЮЧИТЬ ЗВУК';$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇 ЗВУК ВЫКЛ':'🔊 ЗВУК ВКЛ';if(!muted)sound();else if(audio)audio.suspend()};$('restart').onclick=()=>{grip=100;dist=0;speed=250;$('speed').value=250;over=false;paused=false;holding=false;sparks=[];$('over').classList.remove('show');$('pause').textContent='Ⅱ';if(!muted)sound()};})();
 </script></body></html>
